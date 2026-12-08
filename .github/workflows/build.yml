@@ -1,9 +1,11 @@
 name: build
 
 # arm/v7 版：为海纳思（ARMv7）构建 TrackFerry 衍生版镜像。
-# 相对上游只改两处：
+# 相对上游改三处：
 #   1. 增加 setup-qemu-action，让 amd64 runner 能模拟 arm/v7 执行 golang/node 阶段的命令
 #   2. platforms 由 linux/amd64 改为 linux/arm/v7
+#   3. 构建前打补丁：洛雪搜索超时 2.2s -> 5s，总预算 5s -> 8s，
+#      HTTP 客户端响应头超时 4s -> 6s（否则 5s 到不了，请求会先被客户端掐掉）
 
 on:
   push:
@@ -21,6 +23,19 @@ jobs:
       packages: write
     steps:
       - uses: actions/checkout@v4
+
+      - name: Raise search timeout to 5s
+        run: |
+          set -eu
+          f=internal/online/online.go
+          sed -i 's/searchTimeout  = 2200 \* time.Millisecond/searchTimeout  = 5 * time.Second/' "$f"
+          sed -i 's/totalBudget    = 5 \* time.Second/totalBudget    = 8 * time.Second/' "$f"
+          sed -i 's/ResponseHeaderTimeout: 4 \* time.Second/ResponseHeaderTimeout: 6 * time.Second/g' "$f"
+          grep -q 'searchTimeout  = 5 \* time.Second' "$f"
+          grep -q 'totalBudget    = 8 \* time.Second' "$f"
+          grep -q 'ResponseHeaderTimeout: 6 \* time.Second' "$f"
+          echo "--- patched ---"
+          grep -n 'searchTimeout  =\|totalBudget    =\|ResponseHeaderTimeout' "$f"
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v3
