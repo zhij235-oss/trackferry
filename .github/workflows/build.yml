@@ -1,12 +1,9 @@
 name: build
 
-# Builds the image from this repository and publishes it to GitHub's own registry.
-# The NAS pulls ghcr.io/workroom2008/trackferry:latest, so a push here is a release.
-# A release builds once and publishes only latest — one tag for everyone to pull. Branch
-# pushes don't build — that made two runs of the same commit every release, for nothing.
-#
-# main is a mirror of upstream and is never built: what this repository adds lives on the
-# feature branches, and those are what a tag points at.
+# arm/v7 版：为海纳思（ARMv7）构建 TrackFerry 衍生版镜像。
+# 相对上游只改两处：
+#   1. 增加 setup-qemu-action，让 amd64 runner 能模拟 arm/v7 执行 golang/node 阶段的命令
+#   2. platforms 由 linux/amd64 改为 linux/arm/v7
 
 on:
   push:
@@ -24,6 +21,11 @@ jobs:
       packages: write
     steps:
       - uses: actions/checkout@v4
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm
 
       - uses: docker/setup-buildx-action@v3
 
@@ -47,9 +49,7 @@ jobs:
         with:
           context: .
           file: Dockerfile.ci
-          # Only what the NAS runs: the frontend and Go stages cannot share layers across
-          # architectures, so a second platform nearly doubles the build for nothing.
-          platforms: linux/amd64
+          platforms: linux/arm/v7
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
